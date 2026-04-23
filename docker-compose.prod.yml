@@ -1,0 +1,36 @@
+version: "3.9"
+# ── Production overrides — merge with: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up ──
+
+services:
+
+  nginx:
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - /etc/letsencrypt:/etc/nginx/certs:ro       # certbot / Let's Encrypt
+
+  backend:
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+    environment:
+      - BACKEND_WORKERS=4
+      - LOG_LEVEL=warning
+
+  frontend:
+    build:
+      args:
+        - NEXT_PUBLIC_API_BASE_URL=https://greenarb.yourdomain.com/api/proxy
+        - NEXT_PUBLIC_WS_URL=wss://greenarb.yourdomain.com/api/market-data/stream
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G

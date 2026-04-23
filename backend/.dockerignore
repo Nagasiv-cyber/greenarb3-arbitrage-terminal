@@ -1,0 +1,18 @@
+# backend/.dockerignore
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.env
+.env.*
+data/
+*.json
+openenv.yaml
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.git/
+.gitignore
+README.md
