@@ -6,7 +6,7 @@ import DashboardLayout    from '@/components/DashboardLayout';
 import LiveChartComponent from '@/components/LiveChartComponent';
 import HardwareGate       from '@/components/HardwareGate';
 import BlockchainLedger   from '@/components/BlockchainLedger';
-import GeospatialRadar, { ArcEvent } from '@/components/GeospatialRadar';
+import GeospatialRadar, { ArcEvent, GLOBAL_HUBS } from '@/components/GeospatialRadar';
 import NLPSentinel        from '@/components/NLPSentinel';
 import DarkPoolLedger     from '@/components/DarkPoolLedger';
 import ThermalMatrix      from '@/components/ThermalMatrix';
@@ -65,7 +65,12 @@ export default function Page() {
   // Independent arc decay — each arc removes only itself after 1500ms
   const spawnArc = useCallback((color: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const arc: ArcEvent = { id, source: 'NYSE', target: 'NSE', color };
+    // Select two different random hubs
+    const h1 = Math.floor(Math.random() * GLOBAL_HUBS.length);
+    let h2 = Math.floor(Math.random() * GLOBAL_HUBS.length);
+    while (h1 === h2) h2 = Math.floor(Math.random() * GLOBAL_HUBS.length);
+    
+    const arc: ArcEvent = { id, source: GLOBAL_HUBS[h1].id, target: GLOBAL_HUBS[h2].id, color };
     setLiveArcs(prev => [...prev, arc]);
     setTimeout(() => {
       setLiveArcs(prev => prev.filter(a => a.id !== id));

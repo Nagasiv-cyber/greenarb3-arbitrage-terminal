@@ -10,20 +10,18 @@ import dynamic from 'next/dynamic';
 const Globe = dynamic(() => import('react-globe.gl'), { ssr: false });
 
 // ── Static coordinates ────────────────────────────────────────────────────────
-const NYSE_LAT =  40.7128;
-const NYSE_LNG = -74.0060;
-const NSE_LAT  =  19.0760;
-const NSE_LNG  =  72.8777;
-
-const MARKERS = [
-  { id: 'NYSE', label: 'NYSE · New York', lat: NYSE_LAT, lng: NYSE_LNG, color: '#00ff9d', size: 0.6 },
-  { id: 'NSE',  label: 'NSE · Mumbai',   lat: NSE_LAT,  lng: NSE_LNG,  color: '#00ccff', size: 0.6 },
+export const GLOBAL_HUBS = [
+  { id: 'NYSE', label: 'NYSE · New York',  lat: 40.7128, lng: -74.0060,  color: '#00ff9d', size: 0.6 },
+  { id: 'LSE',  label: 'LSE · London',     lat: 51.5074, lng: -0.1278,   color: '#cc44ff', size: 0.6 },
+  { id: 'NSE',  label: 'NSE · Mumbai',     lat: 19.0760, lng: 72.8777,   color: '#00ccff', size: 0.6 },
+  { id: 'TSE',  label: 'TSE · Tokyo',      lat: 35.6762, lng: 139.6503,  color: '#ffaa44', size: 0.6 },
+  { id: 'HKEX', label: 'HKEX · Hong Kong', lat: 22.3193, lng: 114.1694,  color: '#ff4b4b', size: 0.6 },
 ];
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface ArcEvent {
   id:     string;
-  source: string;    // 'NYSE' | 'NSE'
+  source: string;
   target: string;
   color:  string;
 }
@@ -52,11 +50,11 @@ export default function GeospatialRadar({
 }: Props) {
   const globeRef = useRef<any>(null);
 
-  // Initial camera — over Atlantic so both NY + Mumbai are visible
+  // Initial camera — over Atlantic to see NY, London, Mumbai
   useEffect(() => {
     const g = globeRef.current;
     if (!g) return;
-    g.pointOfView({ lat: 20, lng: -10, altitude: 2.2 }, 0);
+    g.pointOfView({ lat: 30, lng: -20, altitude: 2.4 }, 0);
     const ctrl = g.controls();
     ctrl.autoRotate      = true;
     ctrl.autoRotateSpeed = 0.25;
@@ -66,18 +64,24 @@ export default function GeospatialRadar({
   // Map ArcEvent → GlobeArc with random altitude spread (fiber-optic bundle effect)
   // useMemo keeps Three.js render cycle decoupled from React re-renders
   const globeArcs: GlobeArc[] = useMemo(() =>
-    activeArcs.map(a => ({
-      ...a,
-      startLat: a.source === 'NYSE' ? NYSE_LAT : NSE_LAT,
-      startLng: a.source === 'NYSE' ? NYSE_LNG : NSE_LNG,
-      endLat:   a.target === 'NSE'  ? NSE_LAT  : NYSE_LAT,
-      endLng:   a.target === 'NSE'  ? NSE_LNG  : NYSE_LNG,
-      altitude: 0.3 + Math.random() * 0.2,   // 0.30 – 0.50 random spread
-    })),
+    activeArcs.map(a => {
+      const src = GLOBAL_HUBS.find(h => h.id === a.source) || GLOBAL_HUBS[0];
+      const tgt = GLOBAL_HUBS.find(h => h.id === a.target) || GLOBAL_HUBS[2];
+      return {
+        ...a,
+        startLat: src.lat,
+        startLng: src.lng,
+        endLat:   tgt.lat,
+        endLng:   tgt.lng,
+        altitude: 0.3 + Math.random() * 0.2,   // 0.30 – 0.50 random spread
+      };
+    }),
   [activeArcs]);
 
   const inFlight  = activeArcs.length;
   const telActive = inFlight > 0;
+  const latestArc = activeArcs[activeArcs.length - 1];
+  const currentRoute = latestArc ? `${latestArc.source} ⟶ ${latestArc.target}` : 'None';
 
   return (
     <div
@@ -100,7 +104,7 @@ export default function GeospatialRadar({
         backgroundImageUrl="//unpkg.com/three-globe/example/img/night-sky.png"
 
         /* Markers */
-        pointsData={MARKERS}
+        pointsData={GLOBAL_HUBS}
         pointLat="lat"
         pointLng="lng"
         pointColor="color"
@@ -112,7 +116,7 @@ export default function GeospatialRadar({
         }
 
         /* Pulse rings */
-        ringsData={MARKERS}
+        ringsData={GLOBAL_HUBS}
         ringLat="lat"
         ringLng="lng"
         ringColor={(d: any) => (t: number) =>
@@ -174,7 +178,7 @@ export default function GeospatialRadar({
           ▸ TELEMETRY OVERLAY
         </div>
         <div style={{fontSize:11,color:'#c8d6e5',marginBottom:3}}>
-          <span style={{color:'#00ff9d'}}>Route:</span>&nbsp; NYSE ⟶ NSE
+          <span style={{color:'#00ff9d'}}>Route:</span>&nbsp; {telActive ? currentRoute : 'Scanning...'}
         </div>
         <div style={{fontSize:11,color:'#c8d6e5',marginBottom:3}}>
           <span style={{color:'#00ff9d'}}>Swarm Routes In Flight:</span>&nbsp;
@@ -194,7 +198,7 @@ export default function GeospatialRadar({
         }}>
           {inFlight === 0
             ? 'Status: Scanning Order Books…'
-            : `[NYSE → NSE] Latency: ${latencyMs}ms | ARBITRAGE LOCKED ✅`
+            : `[${currentRoute}] Latency: ${latencyMs}ms | ARBITRAGE LOCKED ✅`
           }
         </div>
       </div>
@@ -205,8 +209,11 @@ export default function GeospatialRadar({
         fontFamily:'Share Tech Mono,monospace',fontSize:9,
         color:'#2a4a3a',letterSpacing:1,textAlign:'right',lineHeight:1.8,
       }}>
-        <div style={{color:'#00ff9d77'}}>● NYSE  40.71°N 74.01°W</div>
-        <div style={{color:'#00ccff77'}}>● NSE   19.08°N 72.88°E</div>
+        {GLOBAL_HUBS.map(h => (
+          <div key={h.id} style={{color: `${h.color}77`}}>
+            ● {h.id.padEnd(5)} {Math.abs(h.lat).toFixed(2)}°{h.lat >= 0 ? 'N' : 'S'} {Math.abs(h.lng).toFixed(2)}°{h.lng >= 0 ? 'E' : 'W'}
+          </div>
+        ))}
       </div>
     </div>
   );
