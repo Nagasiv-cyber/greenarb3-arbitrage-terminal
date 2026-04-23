@@ -7,6 +7,9 @@ import LiveChartComponent from '@/components/LiveChartComponent';
 import HardwareGate       from '@/components/HardwareGate';
 import BlockchainLedger   from '@/components/BlockchainLedger';
 import GeospatialRadar, { ArcEvent } from '@/components/GeospatialRadar';
+import NLPSentinel        from '@/components/NLPSentinel';
+import DarkPoolLedger     from '@/components/DarkPoolLedger';
+import ThermalMatrix      from '@/components/ThermalMatrix';
 import { useWebSocket }   from '@/hooks/useWebSocket';
 import { ChartDataPoint, EAAResult, LedgerSummary } from '@/types/market';
 
@@ -55,7 +58,9 @@ export default function Page() {
   const [merkle,    setMerkle]    = useState('');
   const [blocks,    setBlocks]    = useState(0);
   // ── Arc event queue — parent owns lifecycle, globe is purely presentational ──
-  const [liveArcs,  setLiveArcs]  = useState<ArcEvent[]>([]);
+  const [liveArcs,     setLiveArcs]     = useState<ArcEvent[]>([]);
+  // ── Active-trade counter for ThermalMatrix ───────────────────────────────
+  const [activeTrades, setActiveTrades] = useState(0);
 
   // Independent arc decay — each arc removes only itself after 1500ms
   const spawnArc = useCallback((color: string) => {
@@ -89,10 +94,12 @@ export default function Page() {
     if (tick.eaa.ccu_minted > 0) {
       setTotalCcu((c) => +(c + tick.eaa.ccu_minted).toFixed(4));
     }
-    // Fire globe arc on every EXECUTE — colour cycles green/cyan/amber
+    // Fire globe arc + increment active-trade counter on every EXECUTE
     if (tick.eaa?.status === 'EXECUTE') {
       const ARC_COLORS = ['#00ff9d', '#00ccff', '#ffaa44'];
       spawnArc(ARC_COLORS[Math.floor(Date.now() / 1000) % ARC_COLORS.length]);
+      setActiveTrades(n => n + 1);
+      setTimeout(() => setActiveTrades(n => Math.max(0, n - 1)), 4000);
     }
 
     // Chart accumulation
@@ -176,14 +183,25 @@ export default function Page() {
 
       </div>
 
-      {/* ── Geospatial Arbitrage Radar ──────────────────────────────────────── */}
-      <div style={{ marginTop: 12 }}>
+      {/* ── NLP Sentinel + Dark Pool Ledger ──────────────────────────────────── */}
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginTop:12 }}>
+        <div style={{ height:340 }}>
+          <NLPSentinel />
+        </div>
+        <div style={{ height:340 }}>
+          <DarkPoolLedger ccusMinted={totalCcu} />
+        </div>
+      </div>
+
+      {/* ── Geospatial Radar + Thermal Matrix ───────────────────────────────── */}
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 420px', gap:12, marginTop:12 }}>
         <GeospatialRadar
           activeArcs={liveArcs}
           eaaValue={eaaStr}
           latencyMs={latency || 42}
           height={500}
         />
+        <ThermalMatrix activeTrades={activeTrades} />
       </div>
 
       {/* Error toast */}
